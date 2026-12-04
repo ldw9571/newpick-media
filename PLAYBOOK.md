@@ -60,7 +60,8 @@
 - `list`: tag, title, count, rows: [[이름, 설명, 박스라벨, 박스값, 노트?]], h?(4개면 200, gap 26)
 - `alert`: badge, title1, title2, chips[≤6], box_title, box_sub
 - `cta`: line1, line2, notes[]
-- 각 scene에 dur(초). 전체 18~26초 권장.
+- 각 scene에 dur(초). 전체 18~26초 권장. 2번째 장면부터는 전환 패널 시간(약 0.5초)을 감안해 +0.6초.
+- **`label`: 2번째~마지막 직전 장면마다 필수.** 전환 패널에 나오는 문구로 `["PART 1", "가장 뜨거웠던 곳은?"]` 형태. **장면 제목을 그대로 반복하지 말고** 궁금증을 주는 질문·예고 문구로 쓴다 (예: "반대로, 텅 빈 곳은?", "줍줍은 더 난리였어요", "세종은 4곳이 한 번에"). 마지막 cta 장면 앞에는 전환 패널이 자동으로 생략된다.
 
 카드뉴스 (`carousel.py`): `{"prefix": "YYYY-MM-DD_주제", "slides": [...]}` (5~8장)
 - `cover`: kicker, title(\n 줄바꿈, 마지막 줄 그라데이션), sub, hint

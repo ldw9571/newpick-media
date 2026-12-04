@@ -266,10 +266,11 @@ def cta_scene(line1='매주 월요일', line2='청약 일정 업데이트', butt
     return fn
 
 def label_of(s):
+    """전환 패널 문구. 장면 제목을 반복하지 말고 궁금증을 주는 문구를 spec의 "label": ["PART 1", "가장 뜨거웠던 곳은?"]로 넣는다."""
     if s.get('label'): return tuple(s['label']) if isinstance(s['label'], list) else (None, s['label'])
     t = s['type']
-    if t == 'list': return (s.get('tag'), f"{s['title']} {s.get('count') or ''}".strip())
-    if t == 'alert': return (s.get('badge'), s['title1'])
+    if t == 'list': return (None, f"{s.get('tag', '')}에선 무슨 일이?".strip())
+    if t == 'alert': return (None, '잠깐, 이건 꼭 알고 가세요')
     if t == 'cta': return (s.get('line1', '매주 월요일'), s.get('line2', '청약 일정 업데이트'))
     return (None, '')
 
@@ -277,7 +278,7 @@ def build(spec):
     """spec: {"scenes":[{"type":"hook"|"list"|"alert"|"cta", "dur":4.0, ...}]}"""
     out = []
     for i, s in enumerate(spec['scenes']):
-        s = dict(s); typ = s.pop('type'); dur = s.pop('dur', 4.2)
+        s = dict(s); typ = s.pop('type'); dur = s.pop('dur', 4.2); s.pop('label', None)
         if typ == 'hook': fn = hook_scene(**s)
         elif typ == 'list':
             rows = [tuple(r) for r in s.pop('rows')]; fn = list_scene(s['tag'], s['title'], s.get('count'), rows, h=s.get('h', 230), gap=s.get('gap', 30))
@@ -289,6 +290,7 @@ def build(spec):
 
 SCENES = []
 LABELS = []
+WIPE_IN = []   # i번째 장면 앞에 전환 패널을 쓸지 (마지막 cta 앞은 생략)
 MOVE, HOLD = 0.38, 0.30          # 패널 이동 시간, 소제목 정지 시간
 TIN = TOUT = MOVE + HOLD
 LEAD = MOVE + HOLD * 0.5           # 다음 장면 애니메이션은 패널이 걷힐 때 시작
@@ -297,17 +299,17 @@ def frame(idx, t, T):
     name, fn, dur = SCENES[idx]
     im = background(T)
     content = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    fn(t - (LEAD if idx > 0 else 0), content)
+    fn(t - (LEAD if WIPE_IN[idx] else 0), content)
     z = 1 + 0.025 * (t / dur)
     if z > 1.001:
         cw, ch = int(W * z), int(H * z)
         content = content.resize((cw, ch), Image.BILINEAR).crop(((cw - W) // 2, (ch - H) // 2, (cw - W) // 2 + W, (ch - H) // 2 + H))
     im.alpha_composite(content)
     chrome(im, idx, t / dur)
-    if idx > 0 and t < TIN:
+    if WIPE_IN[idx] and t < TIN:
         x = 0 if t < HOLD else int(-(W + 900) * in_cubic((t - HOLD) / MOVE) ** 0.6)
         wipe(im, x, LABELS[idx])
-    if idx < len(SCENES) - 1 and t > dur - TOUT:
+    if idx < len(SCENES) - 1 and WIPE_IN[idx + 1] and t > dur - TOUT:
         u = t - (dur - TOUT)
         x = int((W + 900) * (1 - out_cubic(u / MOVE))) if u < MOVE else 0
         wipe(im, x, LABELS[idx + 1])
@@ -328,14 +330,16 @@ def render(args):
 def events():
     ev, T = [], 0
     for i, (n, fn, d) in enumerate(SCENES):
-        for p in getattr(fn, 'pops', []): ev.append((T + p + (LEAD if i > 0 else 0), 'pop'))
-        if i < len(SCENES) - 1: ev.append((T + d - TOUT, 'whoosh'))
+        for p in getattr(fn, 'pops', []): ev.append((T + p + (LEAD if WIPE_IN[i] else 0), 'pop'))
+        if i < len(SCENES) - 1 and WIPE_IN[i + 1]: ev.append((T + d - TOUT, 'whoosh'))
         T += d
     return ev, T
 
 def _init(spec):
-    global SCENES, LABELS
+    global SCENES, LABELS, WIPE_IN
     SCENES = build(spec); LABELS = [label_of(x) for x in spec['scenes']]
+    n = len(spec['scenes'])
+    WIPE_IN = [i > 0 and not (i == n - 1 and spec['scenes'][i]['type'] == 'cta') for i in range(n)]
 
 if __name__ == '__main__':
     import json
