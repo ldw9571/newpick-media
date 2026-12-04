@@ -1,0 +1,60 @@
+# 뉴픽분양 (@newpickbunyang) 운영 플레이북
+
+예약 작업이 매주 새 세션에서 이 문서를 읽고 콘텐츠를 만든다. 이 문서만 보고도 끝까지 할 수 있게 쓴다.
+
+## 기본 정보
+- 인스타: @newpickbunyang (비즈니스 계정, 분양·청약 정보, 전국 대상)
+- Metricool brandId / blogId: **8566567** (계정 newpickbunyang@gmail.com), 타임존 Asia/Seoul
+- 미디어 호스팅: 이 저장소(공개). 파일을 `YYYY-MM/` 폴더에 커밋·푸시한 뒤
+  `https://raw.githubusercontent.com/ldw9571/newpick-media/main/YYYY-MM/파일명` 을 Metricool `media`에 넣는다.
+  (Metricool이 받아서 자체 서버로 옮긴다. 푸시가 끝난 뒤에 예약할 것)
+- 브랜드: 어두운 배경 + 빨강(240,58,72)→주황(255,138,52) 그라데이션, 노랑(255,214,64) 포인트. 엔진에 이미 들어 있음.
+
+## 주간 슬롯 (모두 19:10 KST)
+| 요일 | 콘텐츠 | 형식 | 엔진 |
+|---|---|---|---|
+| 일 | 다음 주(월~금) 청약 일정 총정리 | 릴스 | reel.py (hook → 권역별 list → 주의 alert → cta) |
+| 화 | 청약 꿀팁 | 카드뉴스 | carousel.py |
+| 수 | 지난주 1순위 경쟁률 TOP3 + 미달 + 줍줍 | 릴스 | reel.py |
+| 목 | 비교·분석 또는 꿀팁 ② | 카드뉴스 | carousel.py |
+| 금 | 무순위·줍줍 알림 (다음 주 접수분) | 릴스 | reel.py |
+
+꿀팁 주제 후보(안 쓴 것부터): 특별공급 종류 한눈에(신혼·생애최초·다자녀·신생아), 1순위 조건 체크리스트, 청약 실수 TOP5(중복 신청·부적격), 추첨제 vs 가점제, 무순위 자격, 당첨 후 계약까지 일정, 전매제한·실거주의무 기본, 같은 84㎡ 지역별 분양가 비교, 3기 신도시 진행 상황.
+이미 쓴 주제는 `specs/` 파일명으로 확인 (gajeom=가점 계산, money=계약금·중도금·잔금).
+
+## 작업 순서
+1. 이 저장소를 add_repo(ldw9571/newpick-media, push) 후 clone. `pip install --break-system-packages pillow numpy` 필요 시. 한글 폰트는 `/usr/share/fonts/opentype/noto/NotoSansCJK-*.ttc` (index=1이 KR).
+2. Metricool `getScheduledPosts`(brandId 8566567)로 앞으로 7일 예약 확인 → **이미 차 있는 슬롯·이미 다룬 주간은 건너뛴다.**
+3. 리서치 (WebSearch). 일정: 리얼투데이·부동산114 "분양캘린더 N월 N째 주" 기사, 청약홈 기준 정리 사이트. 경쟁률: 청약홈 집계를 인용한 기사(파이낸셜뉴스, 이투데이 등). 줍줍: "무순위 청약 N월" 검색.
+   - **숫자·날짜는 두 곳 이상에서 맞춰 본다.** 하나뿐이면 영상/캡션에 "청약홈 기준, 모집공고 확인" 문구 필수.
+   - 1순위 평균 경쟁률과 1·2순위 합산·주택형 최고 경쟁률을 섞지 않는다. 어떤 기준인지 화면에 적는다.
+   - 뉴스 사진·조감도 등 남의 이미지 사용 금지. 텍스트·그래픽만.
+4. `specs/YYYY-MM-DD_주제.json` 작성 (아래 형식, 기존 specs 참고).
+5. 렌더:
+   - 릴스: `python3 engine/reel.py specs/X.json /tmp/out/X preview` → contact.jpg를 Read로 보고 글자 잘림·겹침 확인 → `python3 engine/reel.py specs/X.json /tmp/out/X` (음악·효과음 자동)
+   - 카드뉴스: `python3 engine/carousel.py specs/X.json /tmp/out/X` → contact.jpg 확인
+6. 결과물을 `YYYY-MM/`에 복사, 커밋(“Co-Authored-By” 줄 포함), push.
+7. Metricool `createScheduledPost` — 릴스: `instagramData.type="REEL"`, 카드뉴스: `"POST"` + 이미지 여러 장. `isAiGenerated:false`.
+   - **현재 승인 모드: `draft: true`** (사장님이 Metricool에서 확인 후 확정). 사장님이 "자동으로 올려"라고 하면 이 줄을 `draft: false`로 바꾼다.
+8. 마지막에 한국어로 짧게 보고: 만든 콘텐츠, 예약 시간, 확인 필요한 점, Metricool 플래너 링크.
+
+## 캡션 규칙
+- 첫 줄: 훅(숫자·질문). 본문: ✔ 목록. 끝: 저장/댓글 유도 한 줄 + ※ 확인 문구.
+- 해시태그 8~10개: #청약 #분양 #아파트청약 #내집마련 + 주제/지역 태그.
+- 광고 현장(돈 받은 게시물)은 첫 줄에 "광고" 또는 "#광고" 표시 필수, 과장 표현(확정 수익, 무조건 오른다 등) 금지.
+
+## 스펙 형식
+릴스 (`reel.py`): `{"output": "파일.mp4", "scenes": [...]}`
+- `hook`: chip, line1, big(카운트업은 "{n}" + count_to), line2, line3?, sticker?
+- `list`: tag, title, count, rows: [[이름, 설명, 박스라벨, 박스값, 노트?]], h?(4개면 200, gap 26)
+- `alert`: badge, title1, title2, chips[≤6], box_title, box_sub
+- `cta`: line1, line2, notes[]
+- 각 scene에 dur(초). 전체 18~26초 권장.
+
+카드뉴스 (`carousel.py`): `{"prefix": "YYYY-MM-DD_주제", "slides": [...]}` (5~8장)
+- `cover`: kicker, title(\n 줄바꿈, 마지막 줄 그라데이션), sub, hint
+- `items`: num, title, items[{label, value, desc}], total?[라벨, 값]
+- `table`: num, title, lead, rows[[왼쪽, 오른쪽]], footer
+- `steps`: num, title, parts[{name, pct, amount, when, desc}] (3개)
+- `example`: num, title, profile, rows[[l, r]], result[l, r], footer
+- `cta`: title, accent, sub, footer
