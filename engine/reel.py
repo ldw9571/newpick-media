@@ -118,14 +118,22 @@ def chrome(im, idx, p):
 
 # wipe panel (slanted gradient bar)
 WIPE = grad_img(W + 900, H, RED, ORG)
-def wipe(im, x):
-    """x: 0 -> panel fully covering; panel spans [x-450, x+W+450] slanted"""
-    m = Image.new('L', WIPE.size, 0); d = ImageDraw.Draw(m)
-    d.polygon([(450, 0), (W + 900, 0), (W + 450, H), (0, H)], fill=255)
-    P = WIPE.copy(); P.putalpha(m)
-    safe_place(im, P, x - 450, 0)
-    # logo on panel
-    if -W < x < W: text(im, (x + W / 2, H / 2), '뉴픽분양', F('k', 120), WHITE, anchor='mm')
+_WM = Image.new('L', WIPE.size, 0)
+ImageDraw.Draw(_WM).polygon([(450, 0), (W + 900, 0), (W + 450, H), (0, H)], fill=255)
+WIPE_P = WIPE.copy(); WIPE_P.putalpha(_WM)
+def wipe(im, x, label=None):
+    """x: 0 -> panel fully covering. label: (kicker, title) 다음 장면 소제목"""
+    safe_place(im, WIPE_P, x - 450, 0)
+    if label and -W < x < W:
+        kicker, title = label
+        cx = x + W / 2
+        if kicker:
+            kw = F('k', 46).getlength(kicker) + 64
+            rrect(im, (cx - kw / 2, H / 2 - 190, cx + kw / 2, H / 2 - 112), 39, (255, 255, 255, 255))
+            text(im, (cx, H / 2 - 151), kicker, F('k', 46), RED, anchor='mm')
+        fs = 130
+        while F('k', fs).getlength(title) > W - 140 and fs > 70: fs -= 6
+        text(im, (cx, H / 2 + 10), title, F('k', fs), WHITE, anchor='mm')
 
 # ---------- scenes ----------
 def header(im, t, tag, title, count=None):
@@ -257,6 +265,14 @@ def cta_scene(line1='매주 월요일', line2='청약 일정 업데이트', butt
     fn.pops = [0.5]
     return fn
 
+def label_of(s):
+    if s.get('label'): return tuple(s['label']) if isinstance(s['label'], list) else (None, s['label'])
+    t = s['type']
+    if t == 'list': return (s.get('tag'), f"{s['title']} {s.get('count') or ''}".strip())
+    if t == 'alert': return (s.get('badge'), s['title1'])
+    if t == 'cta': return (s.get('line1', '매주 월요일'), s.get('line2', '청약 일정 업데이트'))
+    return (None, '')
+
 def build(spec):
     """spec: {"scenes":[{"type":"hook"|"list"|"alert"|"cta", "dur":4.0, ...}]}"""
     out = []
@@ -272,13 +288,16 @@ def build(spec):
     return out
 
 SCENES = []
-TIN, TOUT = 0.32, 0.30
+LABELS = []
+MOVE, HOLD = 0.38, 0.30          # 패널 이동 시간, 소제목 정지 시간
+TIN = TOUT = MOVE + HOLD
+LEAD = MOVE + HOLD * 0.5           # 다음 장면 애니메이션은 패널이 걷힐 때 시작
 
 def frame(idx, t, T):
     name, fn, dur = SCENES[idx]
     im = background(T)
     content = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    fn(t, content)
+    fn(t - (LEAD if idx > 0 else 0), content)
     z = 1 + 0.025 * (t / dur)
     if z > 1.001:
         cw, ch = int(W * z), int(H * z)
@@ -286,9 +305,12 @@ def frame(idx, t, T):
     im.alpha_composite(content)
     chrome(im, idx, t / dur)
     if idx > 0 and t < TIN:
-        wipe(im, int(-(W + 900) * in_cubic(t / TIN) ** 0.6))
+        x = 0 if t < HOLD else int(-(W + 900) * in_cubic((t - HOLD) / MOVE) ** 0.6)
+        wipe(im, x, LABELS[idx])
     if idx < len(SCENES) - 1 and t > dur - TOUT:
-        wipe(im, int((W + 900) * (1 - out_cubic((t - (dur - TOUT)) / TOUT))))
+        u = t - (dur - TOUT)
+        x = int((W + 900) * (1 - out_cubic(u / MOVE))) if u < MOVE else 0
+        wipe(im, x, LABELS[idx + 1])
     return im.convert('RGB')
 
 def render(args):
@@ -306,14 +328,14 @@ def render(args):
 def events():
     ev, T = [], 0
     for i, (n, fn, d) in enumerate(SCENES):
-        for p in getattr(fn, 'pops', []): ev.append((T + p, 'pop'))
+        for p in getattr(fn, 'pops', []): ev.append((T + p + (LEAD if i > 0 else 0), 'pop'))
         if i < len(SCENES) - 1: ev.append((T + d - TOUT, 'whoosh'))
         T += d
     return ev, T
 
 def _init(spec):
-    global SCENES
-    SCENES = build(spec)
+    global SCENES, LABELS
+    SCENES = build(spec); LABELS = [label_of(x) for x in spec['scenes']]
 
 if __name__ == '__main__':
     import json
