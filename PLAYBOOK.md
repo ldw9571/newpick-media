@@ -39,7 +39,8 @@
    - 릴스: `python3 engine/reel.py specs/X.json /tmp/out/X preview` → contact.jpg를 Read로 보고 글자 잘림·겹침 확인 → `python3 engine/reel.py specs/X.json /tmp/out/X` (음악·효과음 자동)
    - 카드뉴스: `python3 engine/carousel.py specs/X.json /tmp/out/X` → contact.jpg 확인
 6. 결과물을 `YYYY-MM/`에 복사, 커밋(“Co-Authored-By” 줄 포함), push.
-7. Metricool `createScheduledPost` — 릴스: `instagramData.type="REEL"`, 카드뉴스: `"POST"` + 이미지 여러 장. `isAiGenerated:false`.
+7. Metricool `createScheduledPost` — 릴스: **현재 `instagramData.type="TRIAL_REEL"`** (팔로워가 적은 초기 단계라 비팔로워에게 먼저 노출. 사장님이 "일반 릴스로"라고 하면 `"REEL"`로 되돌림), 카드뉴스: `"POST"` + 이미지 여러 장(카드뉴스는 프로필 피드를 채우는 역할이라 그대로). `isAiGenerated:false`.
+   - 트라이얼 릴스 자동 공유(shareTrialAutomatically)는 API로 켜지지 않는다. 성과 보고에서 반응 좋은 트라이얼 릴스가 있으면 "인스타 앱에서 팔로워에게 공유하세요"라고 알린다.
    - **현재 승인 모드: `draft: true`** (사장님이 Metricool에서 확인 후 확정). 사장님이 "자동으로 올려"라고 하면 이 줄을 `draft: false`로 바꾼다.
 8. 마지막에 한국어로 짧게 보고: 만든 콘텐츠, 예약 시간, 확인 필요한 점, Metricool 플래너 링크.
 
