@@ -8,6 +8,7 @@
 - 미디어 호스팅: 이 저장소(공개). 파일을 `YYYY-MM/` 폴더에 커밋·푸시한 뒤
   `https://raw.githubusercontent.com/ldw9571/newpick-media/main/YYYY-MM/파일명` 을 Metricool `media`에 넣는다.
   (Metricool이 받아서 자체 서버로 옮긴다. 푸시가 끝난 뒤에 예약할 것)
+  **저장소는 반드시 공개(Public)여야 한다.** Metricool이 "not publicly accessible" 오류를 내면 `gh api repos/ldw9571/newpick-media --jq .private`로 확인하고, true면 예약을 멈추고 보고 첫 줄에 "GitHub 저장소가 비공개로 바뀌어 업로드 못 했어요. Settings → Change visibility → Public으로 돌려주세요"라고 알린다.
 - 브랜드: 어두운 배경 + 빨강(240,58,72)→주황(255,138,52) 그라데이션, 노랑(255,214,64) 포인트. 엔진에 이미 들어 있음.
 
 ## 주간 슬롯 (모두 19:10 KST)
