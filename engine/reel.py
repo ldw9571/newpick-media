@@ -199,7 +199,8 @@ def hook_scene(chip, line1, big, line2, line3=None, sticker=None, count_to=None)
             txt = big
             if count_to is not None:
                 c = clamp((t - 0.35) / 0.7); v = count_to * out_cubic(c)
-                txt = big.replace('{n}', (f'{v:.1f}' if isinstance(count_to, float) else str(int(round(v)))))
+                dec = len(repr(count_to).split('.')[1]) if isinstance(count_to, float) else 0
+                txt = big.replace('{n}', (f'{v:.{dec}f}' if dec else f'{int(round(v)):,}'))
             bs = 280 if len(txt) <= 4 else (220 if len(txt) <= 6 else 170)
             num = sprite(1060, 340, lambda S: grad_text(S, (530, 170), txt, F('k', bs), RED, YEL, anchor='mm'))
             place(im, num, W / 2, 940, scale=max(0.01, sc))
