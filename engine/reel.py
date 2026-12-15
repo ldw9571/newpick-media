@@ -105,9 +105,9 @@ def brand_chip():
     return sprite(300, 76, d)
 CHIP = brand_chip()
 
-def chrome(im, idx, p):
+def chrome(im, idx, p, show_chip=True):
     """brand chip + story-style progress bar (idx scene, p progress in scene)"""
-    safe_place(im, CHIP, 60, 210)
+    if show_chip: safe_place(im, CHIP, 60, 210)
     n = len(SCENES); gap = 10; w = (W - 120 - gap * (n - 1)) / n
     L = Image.new('RGBA', im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(L)
     for i in range(n):
@@ -275,12 +275,47 @@ def label_of(s):
     if t == 'cta': return (s.get('line1', '매주 월요일'), s.get('line2', '청약 일정 업데이트'))
     return (None, '')
 
+
+# ---------- 표지(카드뉴스 첫 장 스타일) ----------
+COVER_BG = grad_img(W, H, ORG, RED, horiz=False)
+def cover_scene(chip, lines, pill=None, sub=None, footer_right='끝까지 보세요 →'):
+    """첫 화면: 주황→빨강 배경, 큰 흰 글씨(마지막 줄 노랑), 날짜 알약. t=0부터 다 보여서 첫 프레임·커버로 쓴다."""
+    def fn(t, im):
+        im.alpha_composite(COVER_BG)
+        # 칩
+        cw = F('k', 50).getlength(chip) + 72
+        rrect(im, (70, 470, 70 + cw, 560), 45, (255, 255, 255, 255))
+        text(im, (106, 515), chip, F('k', 50), RED, anchor='lm')
+        # 큰 제목
+        fs = 150
+        while max(F('k', fs).getlength(l) for l in lines) > W - 140 and fs > 90: fs -= 6
+        y = 610
+        for i, l in enumerate(lines):
+            text(im, (66, y), l, F('k', fs), YEL if i == len(lines) - 1 else WHITE)
+            y += int(fs * 1.22)
+        y += 30
+        if pill:
+            pw = F('k', 64).getlength(pill) + 90
+            pulse = 1 + 0.025 * math.sin(t * 5)
+            pill_s = sprite(int(pw), 120, lambda S: (rrect(S, (0, 0, int(pw), 120), 60, (255, 255, 255, 255)),
+                                                     text(S, (pw / 2, 60), pill, F('k', 64), RED, anchor='mm')))
+            place(im, pill_s, 70 + pw / 2, y + 60, scale=pulse)
+            y += 160
+        if sub:
+            text(im, (72, y + 10), sub, F('m', 48), (255, 236, 228))
+        text(im, (72, 1600), 'newpick 분양', F('k', 44), WHITE)
+        text(im, (W - 72, 1600), footer_right, F('k', 44), WHITE, anchor='ra')
+    fn.pops = []
+    fn.is_cover = True
+    return fn
+
 def build(spec):
     """spec: {"scenes":[{"type":"hook"|"list"|"alert"|"cta", "dur":4.0, ...}]}"""
     out = []
     for i, s in enumerate(spec['scenes']):
         s = dict(s); typ = s.pop('type'); dur = s.pop('dur', 4.2); s.pop('label', None)
         if typ == 'hook': fn = hook_scene(**s)
+        elif typ == 'cover': fn = cover_scene(**s)
         elif typ == 'list':
             rows = [tuple(r) for r in s.pop('rows')]; fn = list_scene(s['tag'], s['title'], s.get('count'), rows, h=s.get('h', 230), gap=s.get('gap', 30))
         elif typ == 'alert': fn = alert_scene(**s)
@@ -301,12 +336,12 @@ def frame(idx, t, T):
     im = background(T)
     content = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     fn(t - (LEAD if WIPE_IN[idx] else 0), content)
-    z = 1 + 0.025 * (t / dur)
+    z = 1 if getattr(fn, 'is_cover', False) else 1 + 0.025 * (t / dur)
     if z > 1.001:
         cw, ch = int(W * z), int(H * z)
         content = content.resize((cw, ch), Image.BILINEAR).crop(((cw - W) // 2, (ch - H) // 2, (cw - W) // 2 + W, (ch - H) // 2 + H))
     im.alpha_composite(content)
-    chrome(im, idx, t / dur)
+    chrome(im, idx, t / dur, show_chip=not getattr(fn, 'is_cover', False))
     if WIPE_IN[idx] and t < TIN:
         x = 0 if t < HOLD else int(-(W + 900) * in_cubic((t - HOLD) / MOVE) ** 0.6)
         wipe(im, x, LABELS[idx])
@@ -349,7 +384,9 @@ if __name__ == '__main__':
     mode = sys.argv[3] if len(sys.argv) > 3 else 'render'
     spec = json.load(open(spec_path, encoding='utf-8'))
     os.makedirs(outdir, exist_ok=True); _init(spec)
-    if mode == 'preview':  # one still per scene at t=2.6s + contact sheet
+    if mode == 'cover':
+        frame(0, 0.0, 0).save(f'{outdir}/cover.jpg', quality=92); print(f'{outdir}/cover.jpg')
+    elif mode == 'preview':  # one still per scene at t=2.6s + contact sheet
         ims = []
         for i in range(len(SCENES)):
             p = f'{outdir}/prev_{i + 1}.jpg'; frame(i, min(2.6, SCENES[i][2] - 0.4), 5).save(p, quality=88); ims.append(Image.open(p).resize((360, 640)))
