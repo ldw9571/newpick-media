@@ -309,6 +309,49 @@ def cover_scene(chip, lines, pill=None, sub=None, footer_right='끝까지 보세
     fn.is_cover = True
     return fn
 
+
+# ---------- 짧은 릴스용 (2026-12-22): 첫 프레임부터 보이는 한 문장 + 끝 화면 ----------
+def _fit(lines, maxw, start=170, minimum=96):
+    fs = start
+    while max(F('k', fs).getlength(l) for l in lines) > maxw and fs > minimum: fs -= 6
+    return fs
+
+def punch_scene(lines, kicker=None):
+    """0초부터 다 보이는 큰 한 문장. 살짝 튀는 움직임으로 시선을 잡는다."""
+    fs = _fit(lines, W - 190)
+    lh = int(fs * 1.2); total = lh * len(lines)
+    def fn(t, im):
+        im.alpha_composite(COVER_BG)
+        def d(S):
+            y = (S.height - total) // 2
+            for i, l in enumerate(lines):
+                text(S, (W / 2, y + lh // 2), l, F('k', fs), YEL if i == len(lines) - 1 else WHITE, anchor='mm')
+                y += lh
+        spr = sprite(W, total + 40, d)
+        sc = 1 + 0.07 * math.exp(-max(t, 0) * 5) * math.cos(max(t, 0) * 16) + 0.015 * t
+        place(im, spr, W / 2, 900, scale=sc)
+        if kicker:
+            kw = F('k', 48).getlength(kicker) + 70
+            rrect(im, (W / 2 - kw / 2, 900 - total / 2 - 140, W / 2 + kw / 2, 900 - total / 2 - 54), 43, (255, 255, 255, 255))
+            text(im, (W / 2, 900 - total / 2 - 97), kicker, F('k', 48), RED, anchor='mm')
+    fn.pops = [0.0]; fn.is_cover = True
+    return fn
+
+def end_scene(line1, line2, follow='@newpickbunyang 팔로우'):
+    """끝 화면: 첫 화면과 같은 배경이라 다시 재생될 때 자연스럽게 이어진다."""
+    fs = _fit([line1, line2], W - 140, 150, 90)
+    def fn(t, im):
+        im.alpha_composite(COVER_BG)
+        a = out_back(t / 0.3, 1.6)
+        def d(S):
+            text(S, (W / 2, 110), line1, F('k', fs), WHITE, anchor='mm')
+            text(S, (W / 2, 110 + int(fs * 1.25)), line2, F('k', fs), YEL, anchor='mm')
+        place(im, sprite(W, 420, d), W / 2, 860, scale=max(0.01, 0.9 + 0.1 * a))
+        rrect(im, (W / 2 - 330, 1120, W / 2 + 330, 1230), 55, (255, 255, 255, 255))
+        text(im, (W / 2, 1175), follow, F('k', 46), RED, anchor='mm')
+    fn.pops = [0.0]; fn.is_cover = True
+    return fn
+
 def build(spec):
     """spec: {"scenes":[{"type":"hook"|"list"|"alert"|"cta", "dur":4.0, ...}]}"""
     out = []
@@ -316,6 +359,8 @@ def build(spec):
         s = dict(s); typ = s.pop('type'); dur = s.pop('dur', 4.2); s.pop('label', None)
         if typ == 'hook': fn = hook_scene(**s)
         elif typ == 'cover': fn = cover_scene(**s)
+        elif typ == 'punch': fn = punch_scene(**s)
+        elif typ == 'end': fn = end_scene(**s)
         elif typ == 'list':
             rows = [tuple(r) for r in s.pop('rows')]; fn = list_scene(s['tag'], s['title'], s.get('count'), rows, h=s.get('h', 230), gap=s.get('gap', 30))
         elif typ == 'alert': fn = alert_scene(**s)
@@ -326,6 +371,7 @@ def build(spec):
 
 SCENES = []
 LABELS = []
+FAST = False   # 짧은 릴스: 전환 패널 없음, 애니메이션 1.8배 빠르게
 WIPE_IN = []   # i번째 장면 앞에 전환 패널을 쓸지 (마지막 cta 앞은 생략)
 MOVE, HOLD = 0.38, 0.30          # 패널 이동 시간, 소제목 정지 시간
 TIN = TOUT = MOVE + HOLD
@@ -335,13 +381,13 @@ def frame(idx, t, T):
     name, fn, dur = SCENES[idx]
     im = background(T)
     content = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    fn(t - (LEAD if WIPE_IN[idx] else 0), content)
+    fn((t - (LEAD if WIPE_IN[idx] else 0)) * (1.8 if FAST and not getattr(fn, 'is_cover', False) else 1), content)
     z = 1 if getattr(fn, 'is_cover', False) else 1 + 0.025 * (t / dur)
     if z > 1.001:
         cw, ch = int(W * z), int(H * z)
         content = content.resize((cw, ch), Image.BILINEAR).crop(((cw - W) // 2, (ch - H) // 2, (cw - W) // 2 + W, (ch - H) // 2 + H))
     im.alpha_composite(content)
-    chrome(im, idx, t / dur, show_chip=not getattr(fn, 'is_cover', False))
+    if not (FAST and getattr(fn, 'is_cover', False)): chrome(im, idx, t / dur, show_chip=not getattr(fn, 'is_cover', False))
     if WIPE_IN[idx] and t < TIN:
         x = 0 if t < HOLD else int(-(W + 900) * in_cubic((t - HOLD) / MOVE) ** 0.6)
         wipe(im, x, LABELS[idx])
@@ -366,16 +412,18 @@ def render(args):
 def events():
     ev, T = [], 0
     for i, (n, fn, d) in enumerate(SCENES):
-        for p in getattr(fn, 'pops', []): ev.append((T + p + (LEAD if WIPE_IN[i] else 0), 'pop'))
+        for p in getattr(fn, 'pops', []): ev.append((T + (p / 1.8 if FAST and not getattr(fn, 'is_cover', False) else p) + (LEAD if WIPE_IN[i] else 0), 'pop'))
+        if FAST and i > 0: ev.append((T + 0.02, 'whoosh'))
         if i < len(SCENES) - 1 and WIPE_IN[i + 1]: ev.append((T + d - TOUT, 'whoosh'))
         T += d
     return ev, T
 
 def _init(spec):
-    global SCENES, LABELS, WIPE_IN
+    global SCENES, LABELS, WIPE_IN, FAST
     SCENES = build(spec); LABELS = [label_of(x) for x in spec['scenes']]
     n = len(spec['scenes'])
-    WIPE_IN = [i > 0 and not (i == n - 1 and spec['scenes'][i]['type'] == 'cta') for i in range(n)]
+    FAST = bool(spec.get('fast'))
+    WIPE_IN = [False] * n if FAST else [i > 0 and not (i == n - 1 and spec['scenes'][i]['type'] == 'cta') for i in range(n)]
 
 if __name__ == '__main__':
     import json
